@@ -17,15 +17,51 @@ export interface Particle {
   gravity?: number;
 }
 
+export interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+}
+
+const MAX_PARTICLES = 260;
+
 export class ParticleSystem {
   private particles: Particle[] = [];
+  private floatingTexts: FloatingText[] = [];
 
   public clear() {
     this.particles = [];
+    this.floatingTexts = [];
   }
 
   public getCount(): number {
     return this.particles.length;
+  }
+
+  public emitFloatingText(x: number, y: number, text: string, color = '#ffffff', scale = 1) {
+    if (this.floatingTexts.length > 16) this.floatingTexts.shift();
+    this.floatingTexts.push({
+      x,
+      y,
+      vy: -1.4,
+      text,
+      color,
+      life: 44,
+      maxLife: 44,
+      scale
+    });
+  }
+
+  private pushParticle(p: Particle) {
+    if (this.particles.length >= MAX_PARTICLES) {
+      this.particles.shift();
+    }
+    this.particles.push(p);
   }
 
   public emitFlapBurst(x: number, y: number, mode: ActiveMode, flapDir: number = 1) {
@@ -40,7 +76,7 @@ export class ParticleSystem {
       const angle = (Math.PI / 2) * flapDir + (Math.random() - 0.5) * 1.6;
       const speed = 1.5 + Math.random() * 3.5;
       const life = 14 + Math.floor(Math.random() * 12);
-      this.particles.push({
+      this.pushParticle({
         x: x + (Math.random() - 0.5) * 8,
         y: y + (Math.random() - 0.5) * 8,
         vx: Math.cos(angle) * speed - 1.2, // slight leftward drift from world movement
@@ -57,7 +93,7 @@ export class ParticleSystem {
     }
 
     // Expanding shock ring
-    this.particles.push({
+    this.pushParticle({
       x,
       y,
       vx: -1.0,
@@ -83,7 +119,7 @@ export class ParticleSystem {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
       const speed = 2.0 + Math.random() * 5.0;
       const life = 22 + Math.floor(Math.random() * 16);
-      this.particles.push({
+      this.pushParticle({
         x,
         y,
         vx: Math.cos(angle) * speed,
@@ -102,7 +138,7 @@ export class ParticleSystem {
     }
 
     // Double expanding celebratory rings
-    this.particles.push({
+    this.pushParticle({
       x,
       y,
       vx: 0,
@@ -114,7 +150,7 @@ export class ParticleSystem {
       life: 20,
       shape: 'ring'
     });
-    this.particles.push({
+    this.pushParticle({
       x,
       y,
       vx: 0,
@@ -137,7 +173,7 @@ export class ParticleSystem {
         const angle = (i / count) * Math.PI * 2;
         const speed = 3.0 + Math.random() * 4.0;
         const life = 25 + Math.floor(Math.random() * 15);
-        this.particles.push({
+        this.pushParticle({
           x,
           y,
           vx: Math.cos(angle) * speed,
@@ -153,7 +189,7 @@ export class ParticleSystem {
           drag: 0.91
         });
       }
-      this.particles.push({
+      this.pushParticle({
         x,
         y,
         vx: 0,
@@ -176,7 +212,7 @@ export class ParticleSystem {
       const life = 18 + Math.floor(Math.random() * 18);
       const isRed = Math.random() > 0.4;
       const color = isRed ? 'rgba(239, 68, 68, ' : 'rgba(255, 255, 255, ';
-      this.particles.push({
+      this.pushParticle({
         x: x + (Math.random() - 0.5) * 16,
         y: y + (Math.random() - 0.5) * 16,
         vx: Math.cos(angle) * speed,
@@ -195,7 +231,7 @@ export class ParticleSystem {
     }
 
     // Impact flash ring
-    this.particles.push({
+    this.pushParticle({
       x,
       y,
       vx: 0,
@@ -219,7 +255,7 @@ export class ParticleSystem {
       const angle = (i / count) * Math.PI * 2;
       const speed = 2.0 + Math.random() * 4.0;
       const life = 20 + Math.floor(Math.random() * 15);
-      this.particles.push({
+      this.pushParticle({
         x,
         y,
         vx: Math.cos(angle) * speed,
@@ -235,7 +271,7 @@ export class ParticleSystem {
       });
     }
 
-    this.particles.push({
+    this.pushParticle({
       x,
       y,
       vx: 0,
@@ -255,7 +291,7 @@ export class ParticleSystem {
       const angle = Math.random() * Math.PI * 2;
       const speed = 2.5 + Math.random() * 5.0;
       const life = 20 + Math.floor(Math.random() * 16);
-      this.particles.push({
+      this.pushParticle({
         x: x + (Math.random() - 0.5) * 12,
         y: y + (Math.random() - 0.5) * 12,
         vx: Math.cos(angle) * speed,
@@ -273,33 +309,46 @@ export class ParticleSystem {
     }
   }
 
-  public update() {
+  public update(dt: number = 1) {
+    const dragFactor = (drag: number) => Math.pow(drag, dt);
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.life--;
+      p.life -= dt;
       if (p.life <= 0) {
         this.particles.splice(i, 1);
         continue;
       }
 
       if (p.drag) {
-        p.vx *= p.drag;
-        p.vy *= p.drag;
+        const df = dragFactor(p.drag);
+        p.vx *= df;
+        p.vy *= df;
       }
       if (p.gravity) {
-        p.vy += p.gravity;
+        p.vy += p.gravity * dt;
       }
-      p.x += p.vx;
-      p.y += p.vy;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
 
       if (p.rotation !== undefined && p.rotSpeed !== undefined) {
-        p.rotation += p.rotSpeed;
+        p.rotation += p.rotSpeed * dt;
       }
 
       p.alpha = Math.max(0, p.life / p.maxLife);
       if (p.shape === 'ring') {
-        p.size += 2.2;
+        p.size += 2.2 * dt;
       }
+    }
+
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        this.floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y += ft.vy * dt;
+      ft.vy *= Math.pow(0.95, dt);
     }
   }
 
@@ -355,6 +404,27 @@ export class ParticleSystem {
         ctx.fill();
       }
 
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  public drawFloatingTexts(ctx: CanvasRenderingContext2D, mirrorWidth?: number) {
+    if (this.floatingTexts.length === 0) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const ft of this.floatingTexts) {
+      const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife * 0.6)));
+      const drawX = mirrorWidth !== undefined ? mirrorWidth - ft.x : ft.x;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `900 ${Math.round(16 * ft.scale)}px system-ui, -apple-system, sans-serif`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeText(ft.text, drawX, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, drawX, ft.y);
       ctx.restore();
     }
     ctx.restore();

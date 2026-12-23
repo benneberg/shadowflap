@@ -1,14 +1,13 @@
-
 export class SeededRandom {
   private seed: number;
 
   constructor(seed: number) {
-    this.seed = seed;
+    this.seed = (seed >>> 0) || 1;
   }
 
-  // Linear Congruential Generator
+  // Linear Congruential Generator (unsigned 32-bit safe)
   next(): number {
-    this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
     return this.seed / 4294967296;
   }
 
@@ -19,5 +18,5 @@ export class SeededRandom {
 
 export const getDailySeed = (): number => {
   const d = new Date();
-  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 };

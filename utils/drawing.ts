@@ -514,72 +514,100 @@ export const drawPillar = (ctx: CanvasRenderingContext2D, x: number, y: number, 
 
 export const drawBackground = (ctx: CanvasRenderingContext2D, width: number, height: number, offset: number) => {
   const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, '#10111a');
-  grad.addColorStop(1, '#2a2e45');
+  grad.addColorStop(0, '#0d0f18');
+  grad.addColorStop(0.6, '#1a1e30');
+  grad.addColorStop(1, '#262b42');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  drawSilhouettes(ctx, width, height, offset * 0.03, 600, 200, true);
+  // Subtle moonlight halo far in the upper sky
+  const moonX = width * 0.78;
+  const moonY = height * 0.2;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, Math.min(width, height) * 0.28);
+  moonGlow.addColorStop(0, 'rgba(200, 210, 240, 0.14)');
+  moonGlow.addColorStop(0.4, 'rgba(130, 145, 200, 0.05)');
+  moonGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.fillRect(0, 0, width, height * 0.65);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  drawSilhouettes(ctx, width, height, offset * 0.15, 400, 100, false);
-  
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-  for(let i=0; i<20; i++) {
-      const px = (i * 200 + offset * 0.5) % width;
-      const py = (i * 150) % height;
-      ctx.fillRect(px, py, 2, 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  drawSilhouettes(ctx, width, height, offset * 0.04, height * 0.62, 120, true);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  drawSilhouettes(ctx, width, height, offset * 0.16, height * 0.4, 70, false);
+
+  // Drifting embers/dust motes moving left with the world
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  for (let i = 0; i < 24; i++) {
+    const rawX = (i * 197 - offset * (0.3 + (i % 3) * 0.18)) % safeW;
+    const px = rawX < 0 ? rawX + safeW : rawX;
+    const py = ((i * 149) % safeH);
+    const size = i % 4 === 0 ? 2.5 : 1.5;
+    ctx.fillRect(px, py, size, size);
   }
 
+  // Jagged foreground terrain ridge
   ctx.fillStyle = '#000000';
   ctx.beginPath();
   ctx.moveTo(0, height);
-  for (let i = 0; i <= width + 60; i += 60) {
-    const x = i - (offset % 60);
-    const y = height - 60 - Math.sin((i + offset) * 0.02) * 20;
+  const step = 60;
+  const shift = ((offset % step) + step) % step;
+  for (let i = -step; i <= width + step * 2; i += step) {
+    const x = i - shift;
+    const y = height - 44 - Math.sin((i + offset - shift) * 0.02) * 14;
     ctx.lineTo(x, y);
-    ctx.lineTo(x + 30, y + 40);
+    ctx.lineTo(x + 30, y + 26);
   }
   ctx.lineTo(width, height);
+  ctx.closePath();
   ctx.fill();
 
-  // Ceiling line - red neon glow to show it's dangerous
-  ctx.shadowBlur = 10;
-  ctx.shadowColor = 'rgba(255, 0, 0, 0.5)';
-  ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+  // Subtle floor and ceiling danger edges
+  ctx.save();
+  ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, 5);
-  ctx.lineTo(width, 5);
+  ctx.moveTo(0, 2);
+  ctx.lineTo(width, 2);
+  ctx.moveTo(0, height - 2);
+  ctx.lineTo(width, height - 2);
   ctx.stroke();
-  ctx.shadowBlur = 0;
+  ctx.restore();
 };
 
 function drawSilhouettes(ctx: CanvasRenderingContext2D, w: number, h: number, offset: number, baseH: number, variance: number, isMonolith: boolean) {
     const spacing = isMonolith ? 240 : 150;
-    const startX = -(offset % spacing);
+    const shift = ((offset % spacing) + spacing) % spacing;
+    const startX = -shift - spacing;
     const now = Date.now();
-    for (let x = startX; x < w + spacing; x += spacing) {
-        const height = baseH + (Math.sin(x + offset) * variance);
+    const baseFill = isMonolith ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.34)';
+    ctx.fillStyle = baseFill;
+    for (let x = startX; x < w + spacing * 2; x += spacing) {
+        const worldIndex = Math.round((x + offset) / spacing);
+        const height = Math.max(80, baseH + Math.sin(worldIndex * 1.7) * variance);
         if (isMonolith) {
             ctx.fillRect(x, h - height, spacing * 0.5, height);
-            if (Math.sin(now * 0.005 + x) > 0.8) {
-                ctx.fillStyle = '#ff2a2a';
-                ctx.fillRect(x + 5, h - height + 40, 3, 3);
-                ctx.fillStyle = 'rgba(0,0,0,0.12)';
+            if (Math.sin(now * 0.004 + worldIndex * 2.1) > 0.82) {
+                ctx.fillStyle = 'rgba(255, 42, 42, 0.75)';
+                ctx.fillRect(x + 8, h - height + 36, 3, 3);
+                ctx.fillStyle = baseFill;
             }
         } else {
             ctx.beginPath();
             ctx.moveTo(x, h);
             ctx.lineTo(x, h - height);
-            ctx.lineTo(x + 30, h - height - 30);
+            ctx.lineTo(x + 30, h - height - 28);
             ctx.lineTo(x + 60, h - height);
             ctx.lineTo(x + 90, h);
+            ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = '#00d2ff';
-            ctx.fillRect(x + 15, h - height + 50, 4, 2);
-            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            if (worldIndex % 2 === 0) {
+                ctx.fillStyle = 'rgba(0, 210, 255, 0.55)';
+                ctx.fillRect(x + 15, h - height + 44, 4, 2);
+                ctx.fillStyle = baseFill;
+            }
         }
     }
 }

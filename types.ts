@@ -1,4 +1,3 @@
-
 export enum GameMode {
   RANDOM = 'RANDOM',
   DAILY = 'DAILY',
@@ -14,6 +13,7 @@ export enum Difficulty {
 export enum GameState {
   MENU = 'MENU',
   PLAYING = 'PLAYING',
+  PAUSED = 'PAUSED',
   GAMEOVER = 'GAMEOVER'
 }
 
@@ -35,6 +35,8 @@ export type PowerUpType = 'shield' | 'slowmo' | 'star';
 
 export type ObstacleType = 'pillar' | 'monster' | 'spider' | 'portal' | 'powerup' | 'laser';
 
+export type MovementPattern = 'static' | 'orbit' | 'spider' | 'sway' | 'wave-top' | 'wave-bottom' | 'laser';
+
 export interface ActivePowerUps {
   hasShield: boolean;
   slowMoRemaining: number;
@@ -44,6 +46,7 @@ export interface Obstacle {
   id: string;
   groupId: string;
   type: ObstacleType;
+  movementPattern?: MovementPattern;
   portalType?: ActiveMode;
   monsterType?: MonsterType;
   powerUpType?: PowerUpType;
@@ -51,6 +54,7 @@ export interface Obstacle {
   laserTimer?: number;
   x: number;
   y: number;
+  baseY?: number;
   width: number;
   height: number;
   speedX: number;
@@ -58,6 +62,7 @@ export interface Obstacle {
   phase: number;
   rotation: number;
   passed: boolean;
+  nearMissed?: boolean;
   orbitCenter?: Point;
   orbitRadius?: number;
   orbitAngle?: number;
@@ -70,4 +75,33 @@ export interface GameSettings {
   flapStrength: number;
   speed: number;
   gapSize: number;
+}
+
+export interface DifficultyParams {
+  speed: number;
+  speedMult: number;
+  gapBase: number;
+  gapShrinkRate: number;
+  spawnInterval: number;
+  gravity: number;
+  flap: number;
+}
+
+export interface HudSnapshot {
+  score: number;
+  activeMode: ActiveMode;
+  activeBirdCount: number;
+  hasShield: boolean;
+  slowMoRemaining: number; // seconds
+  nearMissCount: number;
+  portalShifts: number;
+  seedLabel: string;
+}
+
+export interface RunSummary {
+  score: number;
+  nearMisses: number;
+  portalShifts: number;
+  mode: GameMode;
+  difficulty: Difficulty;
 }
